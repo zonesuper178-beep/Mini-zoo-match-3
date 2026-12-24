@@ -1,0 +1,52 @@
+name: Unzip and Build Mini Zoo Match 3 APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Extract ZIP and Locate Web Files
+        run: |
+          mkdir -p extracted www
+          unzip -q *.zip -d extracted
+          INDEX_PATH=$(find extracted -name "index.html" | head -n 1)
+          if [ -z "$INDEX_PATH" ]; then
+            echo "Error: index.html not found in ZIP!"
+            exit 1
+          fi
+          WEB_DIR=$(dirname "$INDEX_PATH")
+          cp -r "$WEB_DIR"/* www/
+
+      - name: Build APK with Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Mini Zoo Match 3" "com.minizoo.match3" --web-dir=www
+          npx cap add android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mini-Zoo-Match-3-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
